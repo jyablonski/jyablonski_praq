@@ -8,3 +8,5 @@ repos:
     rev: 1.0.0
     hooks:
       - id: mdformat
+        # Preserve the YAML frontmatter that controls skill invocation.
+        exclude: '^tools/ai/ai/skills/(address-ci-failure|address-pr-feedback)/SKILL\.md$'

@@ -1,104 +1,46 @@
 ______________________________________________________________________
 
-## name: pre-review description: Reviews staged git changes before commit. Manually invoked to do a final pass over a feature branch — checks repo standards, flags bugs and bad logic, spots DRY opportunities, and reports line-change stats. Use before committing or opening a draft PR. disable-model-invocation: true user-invocable: true
+## name: pre-review description: Manual-only skill. Do not invoke automatically. Use only when the user explicitly runs or mentions pre-review by name. disable-model-invocation: true user-invocable: true
 
-## Staged changes
+# Pre-Review
 
-Change stats (added / removed per file):
-!`git diff --cached --numstat`
+Review staged changes before they are committed. Suggest improvements that keep core logic and behavior the same.
 
-Full staged diff:
-!`git diff --cached`
+## Steps
 
-## Your task
+1. Run `git diff --cached` to get staged changes. If nothing is staged, say so and stop.
+1. Read surrounding code in touched files only when needed for context.
+1. Review the diff for:
+   - **Bugs**: logic errors, edge cases, null/empty handling, error handling gaps
+   - **Performance**: redundant loops, repeated I/O or queries, inefficient data structures
+   - **DRY**: duplicated logic that could be extracted or replaced with an existing helper
+   - **Improvements**: readability, naming, dead code, leftover debug statements, missing types
+1. Assign each finding a priority:
+   - **High**: bugs, security issues, correctness or data loss risks
+   - **Medium**: performance problems, meaningful duplication, fragile code
+   - **Low**: style, naming, minor cleanup
+1. Present findings in the format below, numbered across all groups.
+1. Ask the user what to fix: **Skip**, **High only**, **High + Medium**, **All**, or specific finding numbers.
+1. Apply only the selected fixes, then summarize what changed.
 
-Do a final review pass over the staged changes above before they are committed. This is a quality gate, not a rewrite — report findings only, do not modify any files. Review only what is staged (the `--cached` diff); ignore unstaged work and untracked files. If the staged diff is empty, say so and stop.
-
-Work through these steps in order.
-
-### 1. Report the change size
-
-From the `--numstat` output, compute and report (ignore binary files, which show `-`):
-
-- Lines added
-- Lines removed
-- Net change (added − removed)
-- Total churn (added + removed)
-- Files changed
-
-Present as a short summary, then a per-file breakdown if more than ~5 files changed. Flag any single file with >300 lines of churn as worth splitting before review.
-
-### 2. Discover this repo's standards
-
-Don't assume conventions — find them. Look for and respect whatever this repo actually uses:
-
-- Linter / formatter configs: `ruff.toml`, `.flake8`, `pyproject.toml`, `.golangci.yml`, `.sqlfluff`, `.yamllint`, `.editorconfig`, `.pre-commit-config.yaml`
-- Project guidance: `AGENTS.md`
-- Existing patterns: read 1–2 neighboring files in the same package/module to match local idioms (naming, error handling, import style, test layout)
-
-If a finding is style-related, anchor it to the repo's own configured rule rather than personal preference.
-
-### 3. Review the diff
-
-Group findings by severity. Lead with the most important. Reference every finding by `path:line`. Read surrounding context with Read/Grep when the diff hunk alone is ambiguous (e.g. to judge a DRY opportunity against an existing helper, or to confirm a signature).
-
-Blockers — must fix before commit:
-
-- Real bugs: off-by-one, wrong operator, inverted/incomplete conditionals, unreachable branches
-- Broken business logic or logic that contradicts the apparent intent
-- Null/None/nil and empty-collection handling gaps
-- Security: injection (string-interpolated SQL/commands), hardcoded secrets/credentials, unsafe deserialization
-- Resource leaks, unclosed handles, unhandled errors
-
-Should fix — standards & correctness-adjacent:
-
-- Violations of the repo's configured lint/style rules
-- Missing or wrong error handling vs. local patterns
-- Missing tests for new logic where the repo clearly tests similar code
-- Naming / structure inconsistent with neighboring code
-
-DRY & refactor — only where it genuinely reduces duplication or risk:
-
-- Copy-pasted blocks that should be a shared function/helper (point to where the helper exists or should live)
-- Repeated literals/config that belong in one place
-- Reinvented logic that an existing util in this repo already covers
-
-Nits — optional, clearly labeled as low priority. Keep these brief and few.
-
-### Language-specific checks
-
-Apply the ones relevant to the files in the diff:
-
-- Python — type hints on new public functions, mutable default args, bare `except`, `print` where logging is the norm, unused imports, f-string-built SQL, pandas chained-assignment / silent dtype issues
-- Go — every returned error checked and wrapped (`%w`), nil checks before deref, `defer` placement and double-close, `context` propagation, goroutine/channel leaks, exported symbols documented
-- SQL — no string-interpolated values (parameterize), no `SELECT *` in shipped queries, `UPDATE`/`DELETE` without `WHERE`, NULL handling across joins, implicit casts, naming + CTE conventions vs. the repo's models
-- YAML — valid indentation/structure, no hardcoded secrets, schema-correct for its purpose (CI, dbt, Dagster, Airflow, k8s/Helm manifests), anchors/aliases used correctly
-
-### 4. Output format
+## Output Format
 
 ```
-## Change size
-<the stats from step 1>
+### High
+1. `path/to/file.py:42` - Short description of the issue.
+   **Fix:** Concrete change to make.
 
-## Findings
-### Blockers
-- path:line — <issue and concrete fix>
-### Should fix
-- ...
-### DRY & refactor
-- ...
-### Nits
-- ...
+### Medium
+2. ...
 
-## Verdict
-<Ready to commit | Address blockers first> — one line.
+### Low
+3. ...
 ```
 
-If a section has no findings, omit it. End with a one-line verdict.
+## Rules
 
-## Boundaries
-
-- Do not modify, stage, unstage, or commit anything. Report only. The user runs the commit.
-- Review only staged changes.
-- Optimize for precision over recall — a senior engineer is the audience. Don't flag style the repo doesn't enforce, don't restate what the code obviously does, and don't pad with praise. A short, high-signal review beats an exhaustive one.
-- When unsure whether something is a real problem, say so explicitly rather than asserting it.
+- Never change core logic or intended behavior.
+- Stay within the staged diff; only flag code outside it if the issue is High priority.
+- Do not stage or commit. Leave fixes in the working tree so the user can review them with `git diff`.
+- If there are no findings, say so in one line.
+- Keep each finding to 1-2 lines plus the fix.
