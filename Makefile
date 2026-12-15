@@ -28,9 +28,11 @@ RESUME_DIR := tools/resume
 RESUME_INPUT ?= resume.yaml
 
 .PHONY: resume-build
-# Builds the PDF and runs the ATS check. Review rendercv_output/resume.pdf before publishing.
+# Builds the PDF, runs the ATS check, and saves it to ~/Documents/resume (backing up the old copy).
+# Variants (non-default RESUME_INPUT) skip the local save so they don't replace the main resume.
 resume-build:
 	@cd $(RESUME_DIR) && uv run rendercv render $(RESUME_INPUT) && uv run python check_ats.py rendercv_output/resume.pdf --yaml $(RESUME_INPUT)
+	@if [ "$(RESUME_INPUT)" = "resume.yaml" ]; then uv run python $(RESUME_DIR)/publish.py --skip-upload; fi
 
 .PHONY: resume-publish
 # Publishes the already-built PDF as-is (no rebuild): saves it to ~/Documents/resume, backing up
